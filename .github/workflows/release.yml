@@ -1,0 +1,66 @@
+name: Create Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+      
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+      
+      - name: Extract version from tag
+        id: get_version
+        run: |
+          VERSION=${GITHUB_REF#refs/tags/}
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version_number=${VERSION#v}" >> $GITHUB_OUTPUT
+      
+      - name: Generate release assets
+        run: |
+          python build_release.py ${{ steps.get_version.outputs.version }}
+      
+      - name: Create Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.get_version.outputs.version }}
+          name: Fonts ${{ steps.get_version.outputs.version }}
+          body: |
+            ## Fonts ${{ steps.get_version.outputs.version }}
+            
+            Catálogo de fuentes tipográficas para descarga dinámica.
+            
+            ### Recursos
+            
+            | Recurso | URL |
+            |---|---|
+            | Catálogo | `https://github.com/${{ github.repository }}/releases/latest/download/fonts.json` |
+            | Release | `https://github.com/${{ github.repository }}/releases/tag/${{ steps.get_version.outputs.version }}` |
+            
+            ### Fuentes incluidas
+
+            Las fuentes se organizan en `sans/` y `serif/`. Cada fuente tiene su propio archivo ZIP con todos los pesos e itálicas disponibles.
+            
+            Consultar `fonts.json` para ver la lista completa y los detalles de cada fuente (tipo, pesos, archivos).
+          files: |
+            release_assets/*
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
